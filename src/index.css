@@ -219,14 +219,17 @@ footer {
 }
 
 @keyframes hero-marquee-left {
+  from {
+    transform: translateX(-33.333333%);
+  }
   to {
-    transform: translateX(-50%);
+    transform: translateX(-66.666667%);
   }
 }
 
 @keyframes hero-marquee-right {
   from {
-    transform: translateX(-50%);
+    transform: translateX(-33.333333%);
   }
   to {
     transform: translateX(0);

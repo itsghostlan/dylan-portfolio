@@ -780,16 +780,18 @@ export default function App() {
       ),
     ]
 
+    const groupLength = Math.min(18, Math.max(12, Math.ceil(images.length / 4)))
+
     return Array.from({ length: 4 }, (_, rowIndex) => {
       const rowImages = images.filter((_, index) => index % 4 === rowIndex)
       const sourceImages = rowImages.length > 0 ? rowImages : images
       if (sourceImages.length === 0) return []
 
       const group = Array.from(
-        { length: Math.min(18, Math.max(12, sourceImages.length)) },
+        { length: groupLength },
         (_, index) => sourceImages[index % sourceImages.length],
       )
-      return [...group, ...group]
+      return [...group, ...group, ...group]
     })
   }, [projects, workItems])
 
