@@ -3,6 +3,7 @@ import {
   type KeyboardEventHandler,
   type PointerEventHandler,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react"
@@ -23,211 +24,6 @@ import {
 import { Analytics } from "@vercel/analytics/react"
 import DOMPurify from "dompurify"
 import { marked } from "marked"
-
-function FluidGradientCanvas() {
-  const canvasRef = useRef<HTMLCanvasElement>(null)
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-
-    const gl = canvas.getContext("webgl", {
-      alpha: true,
-      antialias: false,
-      powerPreference: "low-power",
-    })
-    if (!gl) {
-      console.warn("WebGL is unavailable; using the CSS gradient fallback.")
-      return
-    }
-    gl.clearColor(0, 0, 0, 0)
-    gl.clear(gl.COLOR_BUFFER_BIT)
-
-    const vertexSource = `
-      attribute vec2 a_position;
-      void main() {
-        gl_Position = vec4(a_position, 0.0, 1.0);
-      }
-    `
-    const fragmentSource = `
-      precision mediump float;
-      uniform vec2 u_resolution;
-      uniform float u_time;
-
-      void main() {
-        vec2 uv = gl_FragCoord.xy / u_resolution;
-        vec2 p = (uv - 0.5) * vec2(u_resolution.x / u_resolution.y, 1.0) * 2.4;
-        float time = u_time * 0.42;
-
-        float warpX = sin(p.y * 1.45 + time * 0.65
-          + sin(p.x * 0.8 - time * 0.34) * 1.6);
-        float warpY = cos(p.x * 1.2 - time * 0.58
-          + sin(p.y * 1.1 + time * 0.42) * 1.4);
-        float flow = sin(p.x * 1.1 + warpX * 1.2 + time * 0.2)
-          + cos(p.y * 1.1 + warpY * 1.15 - time * 0.18);
-        float pale = smoothstep(-0.4, 1.0, flow);
-        float purpleField = sin((p.x + p.y * 0.55) + warpY * 1.4
-          + time * 0.25) * 0.5 + 0.5;
-        float purple = smoothstep(0.35, 0.8, purpleField);
-
-        vec3 gray = vec3(0.79, 0.79, 0.82);
-        vec3 white = vec3(0.98, 0.98, 0.99);
-        vec3 lavender = vec3(0.86, 0.78, 0.9);
-        vec3 color = mix(gray, white, pale * 0.78);
-        color = mix(color, lavender, purple * 0.48);
-        gl_FragColor = vec4(color, 1.0);
-      }
-    `
-
-    let vertexShader: WebGLShader | null = null
-    let fragmentShader: WebGLShader | null = null
-    let program: WebGLProgram | null = null
-    let positionBuffer: WebGLBuffer | null = null
-
-    const compileShader = (type: number, source: string) => {
-      const shader = gl.createShader(type)
-      if (!shader) throw new Error("Could not create a WebGL shader.")
-
-      gl.shaderSource(shader, source)
-      gl.compileShader(shader)
-      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
-        const message = gl.getShaderInfoLog(shader) || "Unknown shader compile error."
-        gl.deleteShader(shader)
-        throw new Error(message)
-      }
-      return shader
-    }
-
-    let animationFrame = 0
-    let isAnimating = false
-    let isVisible = true
-    let lastFrameTime = 0
-
-    try {
-      vertexShader = compileShader(gl.VERTEX_SHADER, vertexSource)
-      fragmentShader = compileShader(gl.FRAGMENT_SHADER, fragmentSource)
-      program = gl.createProgram()
-      if (!program) throw new Error("Could not create the WebGL program.")
-
-      gl.attachShader(program, vertexShader)
-      gl.attachShader(program, fragmentShader)
-      gl.linkProgram(program)
-      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-        throw new Error(gl.getProgramInfoLog(program) || "Unknown WebGL link error.")
-      }
-
-      const positionLocation = gl.getAttribLocation(program, "a_position")
-      const resolutionLocation = gl.getUniformLocation(program, "u_resolution")
-      const timeLocation = gl.getUniformLocation(program, "u_time")
-      if (positionLocation < 0 || !resolutionLocation || !timeLocation) {
-        throw new Error("The WebGL shader is missing a required variable.")
-      }
-
-      positionBuffer = gl.createBuffer()
-      if (!positionBuffer) throw new Error("Could not create the WebGL vertex buffer.")
-
-      gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer)
-      gl.bufferData(
-        gl.ARRAY_BUFFER,
-        new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
-        gl.STATIC_DRAW,
-      )
-      gl.useProgram(program)
-      gl.enableVertexAttribArray(positionLocation)
-      gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0)
-      gl.deleteShader(vertexShader)
-      gl.deleteShader(fragmentShader)
-      vertexShader = null
-      fragmentShader = null
-
-      const draw = (time: number) => {
-        gl.uniform2f(resolutionLocation, canvas.width, canvas.height)
-        gl.uniform1f(timeLocation, time)
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
-      }
-
-      const resize = () => {
-        const bounds = canvas.getBoundingClientRect()
-        const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5)
-        const width = Math.max(1, Math.round(bounds.width * pixelRatio))
-        const height = Math.max(1, Math.round(bounds.height * pixelRatio))
-        if (canvas.width === width && canvas.height === height) return
-
-        canvas.width = width
-        canvas.height = height
-        gl.viewport(0, 0, width, height)
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          draw(0)
-        }
-      }
-
-      const animate = (now: number) => {
-        if (!isAnimating) return
-        if (now - lastFrameTime >= 1000 / 30) {
-          draw(now / 1000)
-          lastFrameTime = now
-        }
-        animationFrame = window.requestAnimationFrame(animate)
-      }
-
-      const motionPreference = window.matchMedia(
-        "(prefers-reduced-motion: reduce)",
-      )
-      const updateAnimation = () => {
-        const shouldAnimate =
-          isVisible && !document.hidden && !motionPreference.matches
-        if (shouldAnimate && !isAnimating) {
-          isAnimating = true
-          lastFrameTime = 0
-          animationFrame = window.requestAnimationFrame(animate)
-        } else if (!shouldAnimate && isAnimating) {
-          isAnimating = false
-          window.cancelAnimationFrame(animationFrame)
-          if (motionPreference.matches) draw(0)
-        }
-      }
-
-      resize()
-      draw(0)
-      const resizeObserver = new ResizeObserver(resize)
-      resizeObserver.observe(canvas)
-      window.addEventListener("resize", resize)
-      document.addEventListener("visibilitychange", updateAnimation)
-      motionPreference.addEventListener("change", updateAnimation)
-
-      let intersectionObserver: IntersectionObserver | null = null
-      if (typeof IntersectionObserver !== "undefined") {
-        isVisible = false
-        intersectionObserver = new IntersectionObserver(([entry]) => {
-          isVisible = entry.isIntersecting
-          updateAnimation()
-        })
-        intersectionObserver.observe(canvas)
-      }
-      updateAnimation()
-
-      return () => {
-        isAnimating = false
-        window.cancelAnimationFrame(animationFrame)
-        resizeObserver.disconnect()
-        intersectionObserver?.disconnect()
-        window.removeEventListener("resize", resize)
-        document.removeEventListener("visibilitychange", updateAnimation)
-        motionPreference.removeEventListener("change", updateAnimation)
-        if (positionBuffer) gl.deleteBuffer(positionBuffer)
-        if (program) gl.deleteProgram(program)
-      }
-    } catch (error) {
-      if (vertexShader) gl.deleteShader(vertexShader)
-      if (fragmentShader) gl.deleteShader(fragmentShader)
-      if (positionBuffer) gl.deleteBuffer(positionBuffer)
-      if (program) gl.deleteProgram(program)
-      console.error("The animated WebGL background could not initialize.", error)
-    }
-  }, [])
-
-  return <canvas className="fluid-gradient-canvas" ref={canvasRef} aria-hidden="true" />
-}
 
 type PageId = "home" | "about" | "projects" | "work" | "contact"
 
@@ -326,6 +122,14 @@ function contentOrEmpty(value: string): string {
 function isVideoFile(source: string): boolean {
   const pathname = source.split(/[?#]/, 1)[0].toLowerCase()
   return /\.(mp4|webm|mov|m4v|ogv)$/.test(pathname)
+}
+
+function isImageFile(source: string): boolean {
+  const pathname = source.split(/[?#]/, 1)[0].toLowerCase()
+  return (
+    /^data:image\//i.test(source) ||
+    /\.(avif|bmp|gif|jpe?g|png|svg|tiff?|webp)$/.test(pathname)
+  )
 }
 
 function MediaPreview({
@@ -879,6 +683,32 @@ export default function App() {
   const activePageIndex = pages.findIndex((item) => item.id === page)
   const displayedPageIndex = previewPageIndex ?? activePageIndex
   const displayedPage = pages[displayedPageIndex].id
+  const heroImageRows = useMemo(() => {
+    const images = [
+      ...projects.flatMap((project, index) =>
+        project.images
+          .filter((source) => source.trim())
+          .map((source) => ({ source, caption: `Project ${index + 1}` })),
+      ),
+      ...workItems.flatMap((item, index) =>
+        item.media
+          .filter(isImageFile)
+          .map((source) => ({ source, caption: `Work ${index + 1}` })),
+      ),
+    ]
+
+    return Array.from({ length: 3 }, (_, rowIndex) => {
+      const rowImages = images.filter((_, index) => index % 3 === rowIndex)
+      const sourceImages = rowImages.length > 0 ? rowImages : images
+      if (sourceImages.length === 0) return []
+
+      const group = Array.from(
+        { length: Math.min(18, Math.max(12, sourceImages.length)) },
+        (_, index) => sourceImages[index % sourceImages.length],
+      )
+      return [...group, ...group]
+    })
+  }, [projects, workItems])
 
   useEffect(() => {
     document.documentElement.classList.toggle("home-page-active", isHome)
@@ -1211,7 +1041,28 @@ export default function App() {
         </p>
       )}
       <div className="audio-hero">
-        <FluidGradientCanvas />
+        <div className="hero-image-marquee" aria-hidden="true">
+          {heroImageRows.map((row, rowIndex) => (
+            <div
+              className={`hero-image-row ${
+                rowIndex % 2 === 0 ? "moves-left" : "moves-right"
+              }`}
+              key={rowIndex}
+            >
+              <div className="hero-image-track">
+                {row.map((image, imageIndex) => (
+                  <figure
+                    className="hero-image-card"
+                    key={`${image.source}-${imageIndex}`}
+                  >
+                    <img src={image.source} alt="" draggable={false} />
+                    <figcaption>{image.caption}</figcaption>
+                  </figure>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
         <div className="sound-visualizer" aria-hidden="true" ref={visualizerRef}>
           {Array.from({ length: visualizerBarCount }, (_, index) => {
             const baseHeight = 12 + ((index * 17) % 31)

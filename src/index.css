@@ -86,6 +86,7 @@ footer {
   position: relative;
   min-height: 100svh;
   overflow: hidden;
+  background: var(--paper);
 }
 
 .sticky-site-header {
@@ -141,31 +142,101 @@ footer {
   font-size: 7px;
 }
 
-.fluid-gradient-canvas {
+.hero-image-marquee {
   position: absolute;
   inset: 0;
   z-index: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
+  display: grid;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 2vh, 22px);
+  align-content: center;
+  padding-block: clamp(24px, 5vh, 60px);
+  overflow: hidden;
   pointer-events: none;
-  background: linear-gradient(
-    125deg,
-    #d1d0d4 0%,
-    #fff 42%,
-    #e7d9ed 80%,
-    #d6d4d9 100%
-  );
-  background-size: 220% 220%;
-  animation: fluid-gradient-fallback 18s ease-in-out infinite alternate;
 }
 
-@keyframes fluid-gradient-fallback {
+.hero-image-row {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.hero-image-track {
+  display: flex;
+  width: max-content;
+  height: 100%;
+  animation-duration: 72s;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform;
+}
+
+.hero-image-row.moves-left .hero-image-track {
+  animation-name: hero-marquee-left;
+}
+
+.hero-image-row.moves-right .hero-image-track {
+  animation-name: hero-marquee-right;
+}
+
+@keyframes hero-marquee-left {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes hero-marquee-right {
   from {
-    background-position: 0% 40%;
+    transform: translateX(-50%);
   }
   to {
-    background-position: 100% 60%;
+    transform: translateX(0);
+  }
+}
+
+.hero-image-card {
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 0 clamp(130px, 18vw, 220px);
+  flex-direction: column;
+  gap: 5px;
+  height: 100%;
+  margin: 0;
+  padding-right: 12px;
+}
+
+.hero-image-card img {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  object-fit: cover;
+  border: 1px solid rgb(54 54 54 / 16%);
+  border-radius: 2px;
+  filter: saturate(0.72) grayscale(0.12);
+  opacity: 0.72;
+}
+
+.hero-image-card figcaption {
+  box-sizing: border-box;
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 4px 6px;
+  overflow: hidden;
+  color: var(--ink);
+  background: rgb(234 234 234 / 90%);
+  font-family: 'Nova Mono', monospace;
+  font-size: clamp(7px, 0.65vw, 9px);
+  letter-spacing: 0.05em;
+  line-height: 1;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .hero-image-card {
+    flex-basis: clamp(112px, 30vw, 155px);
+    padding-right: 8px;
   }
 }
 
