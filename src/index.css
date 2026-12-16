@@ -86,7 +86,7 @@ footer {
   position: relative;
   min-height: 100svh;
   overflow: hidden;
-  background: var(--paper);
+  background-color: var(--paper);
 }
 
 .sticky-site-header {
@@ -145,14 +145,20 @@ footer {
 .hero-image-marquee {
   position: absolute;
   inset: 0;
-  z-index: 0;
+  z-index: 1;
   display: grid;
-  grid-template-rows: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
   gap: clamp(10px, 2vh, 22px);
   align-content: center;
   padding-block: clamp(24px, 5vh, 60px);
   overflow: hidden;
   pointer-events: none;
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(to right, rgb(54 54 54 / 45%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(54 54 54 / 45%) 1px, transparent 1px);
+  background-size: 36px 36px;
+  opacity: 0.15;
 }
 
 .hero-image-row {
@@ -164,7 +170,7 @@ footer {
   display: flex;
   width: max-content;
   height: 100%;
-  animation-duration: 72s;
+  animation-duration: 120s;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
   will-change: transform;
@@ -202,6 +208,7 @@ footer {
   height: 100%;
   margin: 0;
   padding-right: 12px;
+  background-color: var(--paper);
 }
 
 .hero-image-card img {
@@ -213,7 +220,7 @@ footer {
   border: 1px solid rgb(54 54 54 / 16%);
   border-radius: 2px;
   filter: saturate(0.72) grayscale(0.12);
-  opacity: 0.72;
+  opacity: 1;
 }
 
 .hero-image-card figcaption {
@@ -243,14 +250,13 @@ footer {
 .sound-visualizer {
   position: absolute;
   inset: 12% 0 0;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   gap: clamp(4px, 0.75vw, 13px);
   align-items: flex-end;
   justify-content: center;
   pointer-events: none;
-  opacity: 0.46;
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 26%, #000 100%);
+  opacity: 1;
 }
 
 .sound-visualizer span {
@@ -304,7 +310,7 @@ footer {
 .record-area {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 3;
   min-width: 0;
 }
 
@@ -1787,7 +1793,6 @@ footer > :last-child {
   .sound-visualizer {
     inset: 4% 0 40%;
     gap: clamp(3px, 0.55vw, 7px);
-    opacity: 0.32;
   }
 
   .content-area {

@@ -685,20 +685,26 @@ export default function App() {
   const displayedPage = pages[displayedPageIndex].id
   const heroImageRows = useMemo(() => {
     const images = [
-      ...projects.flatMap((project, index) =>
+      ...projects.flatMap((project) =>
         project.images
           .filter((source) => source.trim())
-          .map((source) => ({ source, caption: `Project ${index + 1}` })),
+          .map((source) => ({
+            source,
+            caption: project.title.trim() || "Untitled project",
+          })),
       ),
-      ...workItems.flatMap((item, index) =>
+      ...workItems.flatMap((item) =>
         item.media
           .filter(isImageFile)
-          .map((source) => ({ source, caption: `Work ${index + 1}` })),
+          .map((source) => ({
+            source,
+            caption: item.title.trim() || "Untitled work",
+          })),
       ),
     ]
 
-    return Array.from({ length: 3 }, (_, rowIndex) => {
-      const rowImages = images.filter((_, index) => index % 3 === rowIndex)
+    return Array.from({ length: 4 }, (_, rowIndex) => {
+      const rowImages = images.filter((_, index) => index % 4 === rowIndex)
       const sourceImages = rowImages.length > 0 ? rowImages : images
       if (sourceImages.length === 0) return []
 
