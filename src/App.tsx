@@ -15,7 +15,9 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  Link2,
   Maximize2,
+  Network,
   PackageCheck,
   Tag,
   UserRound,
@@ -27,12 +29,12 @@ import { marked } from "marked"
 
 type PageId = "home" | "about" | "projects" | "work" | "contact"
 
-const pages: { id: PageId; label: string; track: string }[] = [
-  { id: "home", label: "Home", track: "00" },
-  { id: "about", label: "About", track: "01" },
-  { id: "projects", label: "Projects", track: "02" },
-  { id: "work", label: "Work", track: "03" },
-  { id: "contact", label: "Contact", track: "04" },
+const pages: { id: PageId; label: string }[] = [
+  { id: "home", label: "Home" },
+  { id: "about", label: "About" },
+  { id: "projects", label: "Projects" },
+  { id: "work", label: "Work" },
+  { id: "contact", label: "Contact" },
 ]
 
 type Project = {
@@ -64,7 +66,6 @@ type SiteSettings = {
   favicon: string
   homeEyebrow: string
   heroHeading: string
-  heroAccent: string
   heroDescription: string
   aboutHeading: string
   aboutBio: string
@@ -72,7 +73,7 @@ type SiteSettings = {
   skills: string[]
   contactHeading: string
   email: string
-  socials: { label: string; url: string }[]
+  socials: { label: string; url: string; description: string; image: string }[]
   footerNote: string
   copyrightYear: string
 }
@@ -90,8 +91,7 @@ const defaultSettings: SiteSettings = {
   siteTitle: "itsghostlan",
   favicon: "",
   homeEyebrow: "Welcome · itsghostlan",
-  heroHeading: "Ideas with",
-  heroAccent: "good rhythm.",
+  heroHeading: "Welcome to my suite",
   heroDescription:
     "An independent creative practice building identities, images, and digital worlds for people shaping culture.",
   aboutHeading: "Design should feel inevitable, never obvious.",
@@ -100,12 +100,27 @@ const defaultSettings: SiteSettings = {
   aboutExperience:
     "Previously at Studio North. Currently collaborating with founders, artists, and teams who care about making things with a point of view.",
   skills: ["Strategy", "Art direction", "Digital design", "Identity"],
-  contactHeading: "Let’s make something worth replaying.",
+  contactHeading: "Find me at these places",
   email: "",
   socials: [
-    { label: "Instagram", url: "#instagram" },
-    { label: "LinkedIn", url: "#linkedin" },
-    { label: "Are.na", url: "#are.na" },
+    {
+      label: "YouTube",
+      url: "https://www.youtube.com/@itsGhostLan",
+      description: "Check out my occasional gaming videos over here.",
+      image: "/images/youtube-channel-avatar.jpg",
+    },
+    {
+      label: "TikTok",
+      url: "https://www.tiktok.com/@itsghostlan",
+      description: "Similar to my YouTube, just short-form clips or other funny things.",
+      image: "/images/tiktok-profile-avatar.jpg",
+    },
+    {
+      label: "Instagram",
+      url: "https://www.instagram.com/dylanisalweg/",
+      description: "My main Instagram, expect this to be updated later.",
+      image: "/images/instagram-profile-avatar.jpg",
+    },
   ],
   footerNote: "Independent since 2021",
   copyrightYear: "2025",
@@ -117,6 +132,32 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function contentOrEmpty(value: string): string {
   return value.trim() || "No content yet."
+}
+
+function SocialIcon({ label }: { label: string }) {
+  const platform = label.trim().toLowerCase()
+  if (platform.includes("instagram")) {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true">
+        <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
+        <circle cx="12" cy="12" r="4" />
+        <circle cx="17.5" cy="6.5" r="0.8" fill="currentColor" stroke="none" />
+      </svg>
+    )
+  }
+  if (platform.includes("linkedin")) {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <path d="M6 9v9" />
+        <circle cx="6" cy="5.5" r="1" fill="currentColor" stroke="none" />
+        <path d="M10 18v-9m0 4c0-2.3 1.2-4 3.3-4s3.2 1.3 3.2 3.7V18" />
+      </svg>
+    )
+  }
+  if (platform.includes("are.na") || platform.includes("arena")) {
+    return <Network aria-hidden="true" />
+  }
+  return <Link2 aria-hidden="true" />
 }
 
 function isVideoFile(source: string): boolean {
@@ -186,7 +227,6 @@ function parseSiteSettings(value: unknown): SiteSettings | null {
     favicon: asString(value.favicon),
     homeEyebrow: asString(value.homeEyebrow),
     heroHeading: asString(value.heroHeading),
-    heroAccent: asString(value.heroAccent),
     heroDescription: asString(value.heroDescription),
     aboutHeading: asString(value.aboutHeading),
     aboutBio: asString(value.aboutBio),
@@ -197,6 +237,8 @@ function parseSiteSettings(value: unknown): SiteSettings | null {
     socials: socials.filter(isRecord).map((social) => ({
       label: asString(social.label),
       url: asString(social.url),
+      description: asString(social.description),
+      image: asString(social.image),
     })),
     footerNote: asString(value.footerNote),
     copyrightYear: asString(value.copyrightYear),
@@ -1027,6 +1069,10 @@ export default function App() {
     }, 520)
   }
 
+  const visibleSocials = settings.socials.filter(
+    (social) => social.label.trim() && social.url.trim(),
+  )
+
   if (selectedProject) {
     return (
       <ProjectDetailPage
@@ -1154,7 +1200,6 @@ export default function App() {
               onClick={() => navigate(item.id)}
               aria-current={page === item.id ? "page" : undefined}
             >
-              <span>{item.track}</span>
               {item.label}
             </button>
           ))}
@@ -1202,20 +1247,9 @@ export default function App() {
             <div className="home-copy">
               <div className="home-welcome">
                 <div>
-                  <h1>
-                    {contentOrEmpty(settings.heroHeading)}
-                    <br />
-                    <em>{contentOrEmpty(settings.heroAccent)}</em>
-                  </h1>
+                  <h1>{contentOrEmpty(settings.heroHeading)}</h1>
                   <p className="intro">{contentOrEmpty(settings.heroDescription)}</p>
                 </div>
-                <figure className="welcome-image">
-                  <img
-                    src="https://images.unsplash.com/photo-1539375665275-f9de415ef9ac?crop=entropy&cs=tinysrgb&fit=crop&fm=jpg&q=82&w=1200"
-                    alt="A vinyl record playing on a turntable"
-                  />
-                  <figcaption>Currently playing · selected works</figcaption>
-                </figure>
               </div>
 
               <div className="home-selected">
@@ -1383,20 +1417,62 @@ export default function App() {
             <div className="editorial-copy contact-copy">
               <h2>{contentOrEmpty(settings.contactHeading)}</h2>
               {settings.email.trim() ? (
-                <a href={`mailto:${settings.email}`}>
+                <a className="contact-email" href={`mailto:${settings.email}`}>
                   {settings.email}
                   <ArrowIcon />
                 </a>
-              ) : (
-                <p className="empty-content">No content yet.</p>
-              )}
-              <div className="socials">
-                {settings.socials.every((social) => !social.label.trim() || !social.url.trim()) && (
+              ) : null}
+              <div
+                className="socials"
+                role="region"
+                aria-label="Social media profiles"
+              >
+                {visibleSocials.length === 0 && (
                   <p className="empty-content">No content yet.</p>
                 )}
-                {settings.socials.filter((social) => social.label.trim() && social.url.trim()).map((social) => (
-                  <a key={social.label} href={social.url}>{social.label}</a>
-                ))}
+                {visibleSocials.map((social) => {
+                  const label = social.label.trim()
+                  const platform = label.toLowerCase()
+                  const platformClass = platform.includes("youtube")
+                    ? "youtube"
+                    : platform.includes("tiktok")
+                      ? "tiktok"
+                      : platform.includes("instagram")
+                        ? "instagram"
+                        : platform.includes("linkedin")
+                          ? "linkedin"
+                          : platform.includes("are.na") || platform.includes("arena")
+                            ? "arena"
+                            : "other"
+
+                  return (
+                    <article
+                      className={`social-card social-card-${platformClass}`}
+                      aria-label={`${label} social profile`}
+                      key={label}
+                    >
+                      <div className="social-card-banner">
+                        {social.image.trim() ? (
+                          <img
+                            className="social-card-avatar"
+                            src={social.image}
+                            alt={`${label} profile picture`}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        ) : (
+                          <SocialIcon label={label} />
+                        )}
+                      </div>
+                      <p className="social-card-description">
+                        {social.description.trim() || `Explore my ${label} profile and latest updates.`}
+                      </p>
+                      <a className="social-card-link" href={social.url}>
+                        Visit {label}
+                      </a>
+                    </article>
+                  )
+                })}
               </div>
             </div>
           )}

@@ -2,8 +2,7 @@
   "siteTitle": "itsghostlan",
   "favicon": "",
   "homeEyebrow": "Welcome! · Reader",
-  "heroHeading": "Ideas with",
-  "heroAccent": "good rhythm.",
+  "heroHeading": "Welcome to my suite",
   "heroDescription": "An independent creative practice building identities, images, and digital worlds for people shaping culture.",
   "aboutHeading": "Design should feel inevitable, never obvious.",
   "aboutBio": "I’m itsghostlan, an independent designer working across identity, digital, and art direction. My practice is built on curiosity, clarity, and a healthy respect for the strange.",
@@ -14,20 +13,26 @@
     "Digital design",
     "Identity"
   ],
-  "contactHeading": "Let’s make something worth replaying.",
+  "contactHeading": "Find me at these places",
   "email": "",
   "socials": [
     {
+      "label": "YouTube",
+      "url": "https://www.youtube.com/@itsGhostLan",
+      "description": "Check out my occasional gaming videos over here.",
+      "image": "/images/youtube-channel-avatar.jpg"
+    },
+    {
+      "label": "TikTok",
+      "url": "https://www.tiktok.com/@itsghostlan",
+      "description": "Similar to my YouTube, just short-form clips or other funny things.",
+      "image": "/images/tiktok-profile-avatar.jpg"
+    },
+    {
       "label": "Instagram",
-      "url": "#instagram"
-    },
-    {
-      "label": "LinkedIn",
-      "url": "#linkedin"
-    },
-    {
-      "label": "Are.na",
-      "url": "#are.na"
+      "url": "https://www.instagram.com/dylanisalweg/",
+      "description": "My main Instagram, expect this to be updated later.",
+      "image": "/images/instagram-profile-avatar.jpg"
     }
   ],
   "copyrightYear": "2026",
