@@ -61,6 +61,10 @@ type WorkItem = {
   description?: string
 }
 
+type HomePortfolioItem =
+  | { kind: "project"; project: Project }
+  | { kind: "work"; item: WorkItem }
+
 type SiteSettings = {
   siteTitle: string
   favicon: string
@@ -93,7 +97,7 @@ const defaultSettings: SiteSettings = {
   homeEyebrow: "Welcome · itsghostlan",
   heroHeading: "Welcome to my suite",
   heroDescription:
-    "An independent creative practice building identities, images, and digital worlds for people shaping culture.",
+    "I'm an independent artist, graphic designer and occasional animator. Thanks for checking out my portfolio. Below are some things I've done.",
   aboutHeading: "Design should feel inevitable, never obvious.",
   aboutBio:
     "I’m itsghostlan, an independent designer working across identity, digital, and art direction. My practice is built on curiosity, clarity, and a healthy respect for the strange.",
@@ -704,6 +708,7 @@ export default function App() {
   const [page, setPage] = useState<PageId>("home")
   const [visualizerBarCount, setVisualizerBarCount] = useState(32)
   const [spin, setSpin] = useState(0)
+  const [featuredImageIndex, setFeaturedImageIndex] = useState(0)
   const [selectedProject, setSelectedProject] = useState<Project | null>(null)
   const [projects, setProjects] = useState<Project[]>([])
   const [workItems, setWorkItems] = useState<WorkItem[]>([])
@@ -725,6 +730,39 @@ export default function App() {
   const activePageIndex = pages.findIndex((item) => item.id === page)
   const displayedPageIndex = previewPageIndex ?? activePageIndex
   const displayedPage = pages[displayedPageIndex].id
+  const featuredProject = useMemo(
+    () =>
+      projects.find(
+        (project) =>
+          project.featured && project.images.some(isImageFile),
+      ) ??
+      projects.find((project) => project.images.some(isImageFile)) ??
+      null,
+    [projects],
+  )
+  const featuredProjectImages = useMemo(
+    () => featuredProject?.images.filter(isImageFile) ?? [],
+    [featuredProject],
+  )
+  const featuredImageCount = featuredProjectImages.length
+  const activeFeaturedImageIndex =
+    featuredImageCount > 0 ? featuredImageIndex % featuredImageCount : 0
+  const homePortfolioItems = useMemo<HomePortfolioItem[]>(() => {
+    const remainingProjects = projects.filter(
+      (project) => project.slug !== featuredProject?.slug,
+    )
+    const items: HomePortfolioItem[] = []
+    const itemCount = Math.max(remainingProjects.length, workItems.length)
+
+    for (let index = 0; index < itemCount; index += 1) {
+      const project = remainingProjects[index]
+      const workItem = workItems[index]
+      if (project) items.push({ kind: "project", project })
+      if (workItem) items.push({ kind: "work", item: workItem })
+    }
+
+    return items
+  }, [featuredProject?.slug, projects, workItems])
   const heroImageRows = useMemo(() => {
     const images = [
       ...projects.flatMap((project) =>
@@ -757,6 +795,23 @@ export default function App() {
       return [...group, ...group]
     })
   }, [projects, workItems])
+
+  useEffect(() => {
+    setFeaturedImageIndex(0)
+    if (
+      !isHome ||
+      featuredImageCount < 2 ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return
+    }
+
+    const intervalId = window.setInterval(() => {
+      setFeaturedImageIndex((index) => (index + 1) % featuredImageCount)
+    }, 5000)
+
+    return () => window.clearInterval(intervalId)
+  }, [featuredImageCount, featuredProject?.slug, isHome])
 
   useEffect(() => {
     document.documentElement.classList.toggle("home-page-active", isHome)
@@ -956,20 +1011,24 @@ export default function App() {
     return () => window.removeEventListener("popstate", syncPath)
   }, [projects, settings.siteTitle, settings.favicon])
 
-  const navigate = (nextPage: PageId) => {
+  const navigate = (nextPage: PageId, preserveScrollPosition = false) => {
     if (nextPage === page) {
       if (selectedProject) {
         setSelectedProject(null)
         window.history.pushState(null, "", `/${nextPage}`)
       }
-      window.scrollTo({ top: 0, behavior: "smooth" })
+      if (!preserveScrollPosition) {
+        window.scrollTo({ top: 0, behavior: "smooth" })
+      }
       return
     }
     setSpin((value) => value + 1)
     setPage(nextPage)
     setSelectedProject(null)
     window.history.pushState(null, "", nextPage === "home" ? "/" : `/${nextPage}`)
-    window.scrollTo({ top: 0, behavior: "smooth" })
+    if (!preserveScrollPosition) {
+      window.scrollTo({ top: 0, behavior: "smooth" })
+    }
   }
 
   const openProject = (project: Project) => {
@@ -1180,15 +1239,14 @@ export default function App() {
               ?.scrollIntoView({ behavior: "smooth" })
           }}
         >
-          Scroll for page content
-          <span aria-hidden="true">↓</span>
+          Page content below
         </a>
       </div>
 
       <header className="sticky-site-header">
         <button
           className="sticky-site-header-brand"
-          onClick={() => navigate("home")}
+          onClick={() => navigate("home", true)}
         >
           {contentOrEmpty(settings.siteTitle)}
         </button>
@@ -1197,7 +1255,7 @@ export default function App() {
             <button
               className={page === item.id ? "active" : ""}
               key={item.id}
-              onClick={() => navigate(item.id)}
+              onClick={() => navigate(item.id, true)}
               aria-current={page === item.id ? "page" : undefined}
             >
               {item.label}
@@ -1252,69 +1310,133 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="home-selected">
-                <div className="section-heading">
-                  <span>{String(Math.min(projects.filter((project) => project.featured).length, 3)).padStart(2, "0")} projects</span>
-                </div>
-                <div className="project-list">
-                  {projects.filter((project) => project.featured).length === 0 && (
-                    <p className="empty-content">No content yet.</p>
-                  )}
-                  {projects.filter((project) => project.featured).slice(0, 3).map((project) => (
-                    <button
-                      className="project"
-                      key={project.slug}
-                      onClick={() => openProject(project)}
-                    >
-                      {project.images[0] ? (
-                        <MediaPreview
-                          className="project-thumb"
-                          source={project.images[0]}
-                          alt={project.title || "Project image"}
+              {featuredProject && featuredProjectImages.length > 0 && (
+                <section className="home-featured" aria-label="Featured project">
+                  <button
+                    className="home-featured-card"
+                    onClick={() => openProject(featuredProject)}
+                    aria-label={`View ${featuredProject.title} project`}
+                  >
+                    <span className="home-featured-media" aria-hidden="true">
+                      {featuredProjectImages.map((source, index) => (
+                        <img
+                          className={`home-featured-slide${index === activeFeaturedImageIndex ? " is-active" : ""}`}
+                          key={`${source}-${index}`}
+                          src={source}
+                          alt=""
                         />
-                      ) : (
-                        <span className="project-thumb empty-content">
-                          No content yet.
+                      ))}
+                    </span>
+                    <span className="home-featured-shade" aria-hidden="true" />
+                    <span className="home-featured-caption">
+                      <strong>{contentOrEmpty(featuredProject.title)}</strong>
+                      <ArrowIcon />
+                    </span>
+                  </button>
+                </section>
+              )}
+
+              <section className="home-portfolio" aria-label="Projects and work">
+                <h2 className="home-portfolio-heading">Projects &amp; work</h2>
+                <div className="home-portfolio-grid">
+                  {homePortfolioItems.map((item) => {
+                    if (item.kind === "project") {
+                      const image = item.project.images.find(isImageFile)
+                      return (
+                        <button
+                          className="home-portfolio-card"
+                          key={`project-${item.project.slug}`}
+                          onClick={() => openProject(item.project)}
+                          aria-label={`Open ${item.project.title} project`}
+                        >
+                          <span className="home-portfolio-card-media">
+                            {image ? (
+                              <img src={image} alt="" loading="lazy" />
+                            ) : (
+                              <span className="home-portfolio-placeholder">Project</span>
+                            )}
+                          </span>
+                          <span className="home-portfolio-card-copy">
+                            <span className="home-portfolio-card-type">
+                              Project · {item.project.year}
+                            </span>
+                            <strong>{contentOrEmpty(item.project.title)}</strong>
+                            <ArrowIcon />
+                          </span>
+                        </button>
+                      )
+                    }
+
+                    const image = item.item.media.find(isImageFile)
+                    return (
+                      <button
+                        className="home-portfolio-card"
+                        key={`work-${item.item.slug}`}
+                        onClick={() => navigate("work")}
+                        aria-label={`View ${item.item.title} on the work page`}
+                      >
+                        <span className="home-portfolio-card-media">
+                          {image ? (
+                            <img src={image} alt="" loading="lazy" />
+                          ) : (
+                            <span className="home-portfolio-placeholder">Work</span>
+                          )}
                         </span>
-                      )}
-                      <div className="project-details">
-                        <div className="project-topline">
-                          <span>{contentOrEmpty(project.number)}</span>
-                        </div>
-                        <strong>{contentOrEmpty(project.title)}</strong>
-                        <small>{contentOrEmpty(project.type)}</small>
-                        <small>{contentOrEmpty(project.year)}</small>
-                        <ArrowIcon />
-                      </div>
+                        <span className="home-portfolio-card-copy">
+                          <span className="home-portfolio-card-type">
+                            Work · {item.item.year}
+                          </span>
+                          <strong>{contentOrEmpty(item.item.title)}</strong>
+                          <ArrowIcon />
+                        </span>
+                      </button>
+                    )
+                  })}
+                  {projects.length > 0 && (
+                    <button
+                      className="home-portfolio-cta"
+                      onClick={() => navigate("projects")}
+                    >
+                      <span>Keep exploring</span>
+                      <strong>View all projects</strong>
+                      <ArrowIcon />
                     </button>
-                  ))}
-                </div>
-                <button
-                  className="all-work-button"
-                  onClick={() => navigate("projects")}
-                >
-                  View all projects
-                  <ArrowIcon />
-                </button>
-              </div>
-              <section className="home-posts" aria-label="Studio notes">
-                  <div className="section-heading">
-                    <span>{String(posts.filter((post) => post.published).length).padStart(2, "0")} posts</span>
-                  </div>
-                  {posts.filter((post) => post.published).length === 0 && (
-                    <p className="empty-content">No content yet.</p>
                   )}
-                  {posts.filter((post) => post.published).map((post) => (
-                    <article className="home-post" key={post.slug}>
-                      <time dateTime={post.date}>{contentOrEmpty(post.date)}</time>
-                      <div>
-                        <h3>{contentOrEmpty(post.title)}</h3>
-                        <p>{contentOrEmpty(post.excerpt)}</p>
-                        {post.body && <details><summary>Read note</summary><p>{post.body}</p></details>}
-                      </div>
-                    </article>
-                  ))}
+                  {workItems.length > 0 && (
+                    <button
+                      className="home-portfolio-cta"
+                      onClick={() => navigate("work")}
+                    >
+                      <span>More to see</span>
+                      <strong>View all work</strong>
+                      <ArrowIcon />
+                    </button>
+                  )}
+                </div>
               </section>
+
+              {posts.some((post) => post.published) && (
+                <section className="home-posts" aria-label="Studio notes">
+                  <h2 className="home-posts-heading">Studio notes</h2>
+                  {posts
+                    .filter((post) => post.published)
+                    .map((post) => (
+                      <article className="home-post" key={post.slug}>
+                        <time dateTime={post.date}>{contentOrEmpty(post.date)}</time>
+                        <div>
+                          <h3>{contentOrEmpty(post.title)}</h3>
+                          <p>{contentOrEmpty(post.excerpt)}</p>
+                          {post.body && (
+                            <details>
+                              <summary>Read note</summary>
+                              <p>{post.body}</p>
+                            </details>
+                          )}
+                        </div>
+                      </article>
+                    ))}
+                </section>
+              )}
             </div>
           )}
 
