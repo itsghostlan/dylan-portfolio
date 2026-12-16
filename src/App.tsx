@@ -3,6 +3,7 @@ import {
   type KeyboardEventHandler,
   type PointerEventHandler,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -64,6 +65,14 @@ type WorkItem = {
 type HomePortfolioItem =
   | { kind: "project"; project: Project }
   | { kind: "work"; item: WorkItem }
+
+type HeroImage = { source: string; caption: string }
+
+type HeroMarqueeCard = {
+  id: number
+  image: HeroImage
+  x: number
+}
 
 type SiteSettings = {
   siteTitle: string
@@ -701,6 +710,200 @@ function ProjectDetailPage({
   )
 }
 
+function HeroMarqueeRow({
+  images,
+  direction,
+}: {
+  images: HeroImage[]
+  direction: "left" | "right"
+}) {
+  const rowRef = useRef<HTMLDivElement>(null)
+  const cardsRef = useRef<HeroMarqueeCard[]>([])
+  const cardElements = useRef(new Map<number, HTMLElement>())
+  const cardCallbacks = useRef(
+    new Map<number, (element: HTMLElement | null) => void>(),
+  )
+  const nextId = useRef(0)
+  const imagePool = useRef(images)
+  const [cards, setCards] = useState<HeroMarqueeCard[]>(() => {
+    if (typeof window === "undefined" || images.length === 0) return []
+
+    const viewportWidth = window.innerWidth
+    const cardWidth =
+      viewportWidth <= 560
+        ? Math.min(155, Math.max(112, viewportWidth * 0.3))
+        : Math.min(220, Math.max(130, viewportWidth * 0.18))
+    const count = Math.ceil(viewportWidth / cardWidth) + 4
+    const startX = -cardWidth - Math.random() * cardWidth
+    const initialCards = Array.from({ length: count }, (_, index) => ({
+      id: nextId.current++,
+      image: images[Math.floor(Math.random() * images.length)],
+      x: startX + index * cardWidth,
+    }))
+    cardsRef.current = initialCards
+    return initialCards
+  })
+
+  imagePool.current = images
+
+  const setCardPosition = (element: HTMLElement, x: number) => {
+    element.style.transform = `translate3d(${x}px, 0, 0)`
+  }
+
+  const getCardRef = (card: HeroMarqueeCard) => {
+    let callback = cardCallbacks.current.get(card.id)
+    if (!callback) {
+      callback = (element) => {
+        if (element) {
+          cardElements.current.set(card.id, element)
+          const currentCard = cardsRef.current.find(
+            (item) => item.id === card.id,
+          )
+          setCardPosition(element, currentCard?.x ?? card.x)
+        } else {
+          cardElements.current.delete(card.id)
+          cardCallbacks.current.delete(card.id)
+        }
+      }
+      cardCallbacks.current.set(card.id, callback)
+    }
+    return callback
+  }
+
+  useLayoutEffect(() => {
+    const row = rowRef.current
+    if (!row) return
+
+    let frameId = 0
+    let previousFrame = 0
+    let rowWidth = 0
+    let cardWidth = 0
+    const speed = 22
+
+    const pickImage = (previous?: HeroImage) => {
+      const pool = imagePool.current
+      if (pool.length < 2 || !previous) {
+        return pool[Math.floor(Math.random() * pool.length)]
+      }
+      const alternatives = pool.filter((image) => image.source !== previous.source)
+      const candidates = alternatives.length > 0 ? alternatives : pool
+      return candidates[Math.floor(Math.random() * candidates.length)]
+    }
+
+    const rebuildRow = () => {
+      rowWidth = row.clientWidth
+      const viewportWidth = window.innerWidth
+      cardWidth =
+        viewportWidth <= 560
+          ? Math.min(155, Math.max(112, viewportWidth * 0.3))
+          : Math.min(220, Math.max(130, viewportWidth * 0.18))
+      if (rowWidth <= 0 || imagePool.current.length === 0) {
+        cardsRef.current = []
+        setCards([])
+        return
+      }
+
+      const count = Math.ceil(rowWidth / cardWidth) + 4
+      const startX = -cardWidth - Math.random() * cardWidth
+      const initialCards = Array.from({ length: count }, (_, index) => ({
+        id: nextId.current++,
+        image: pickImage(),
+        x: startX + index * cardWidth,
+      }))
+      cardsRef.current = initialCards
+      setCards(initialCards)
+      previousFrame = 0
+    }
+
+    const animate = (time: number) => {
+      const elapsed = previousFrame
+        ? Math.min((time - previousFrame) / 1000, 0.05)
+        : 0
+      previousFrame = time
+      const movement = speed * elapsed * (direction === "left" ? -1 : 1)
+      const movedCards = cardsRef.current.map((card) => ({
+        ...card,
+        x: card.x + movement,
+      }))
+      let recycled = false
+
+      if (direction === "left") {
+        while (movedCards.length > 0 && movedCards[0].x + cardWidth <= 0) {
+          const exitedCard = movedCards.shift()!
+          const lastCard = movedCards[movedCards.length - 1]
+          movedCards.push({
+            id: nextId.current++,
+            image: pickImage(exitedCard.image),
+            x: lastCard ? lastCard.x + cardWidth : rowWidth,
+          })
+          recycled = true
+        }
+      } else {
+        while (
+          movedCards.length > 0 &&
+          movedCards[movedCards.length - 1].x >= rowWidth
+        ) {
+          const exitedCard = movedCards.pop()!
+          const firstCard = movedCards[0]
+          movedCards.unshift({
+            id: nextId.current++,
+            image: pickImage(exitedCard.image),
+            x: firstCard ? firstCard.x - cardWidth : -cardWidth,
+          })
+          recycled = true
+        }
+      }
+
+      cardsRef.current = movedCards
+      for (const card of movedCards) {
+        const element = cardElements.current.get(card.id)
+        if (element) setCardPosition(element, card.x)
+      }
+      if (recycled) setCards(movedCards)
+
+      frameId = window.requestAnimationFrame(animate)
+    }
+
+    rebuildRow()
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches
+    if (!prefersReducedMotion && imagePool.current.length > 0) {
+      frameId = window.requestAnimationFrame(animate)
+    }
+
+    const resizeObserver = new ResizeObserver(rebuildRow)
+    resizeObserver.observe(row)
+
+    return () => {
+      window.cancelAnimationFrame(frameId)
+      resizeObserver.disconnect()
+    }
+  }, [direction, images])
+
+  return (
+    <div
+      className={`hero-image-row ${
+        direction === "left" ? "moves-left" : "moves-right"
+      }`}
+      ref={rowRef}
+    >
+      <div className="hero-image-track">
+        {cards.map((card) => (
+          <figure
+            className="hero-image-card"
+            key={card.id}
+            ref={getCardRef(card)}
+          >
+            <img src={card.image.source} alt="" draggable={false} />
+            <figcaption>{card.image.caption}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export default function App() {
   const [page, setPage] = useState<PageId>("home")
   const [visualizerBarCount, setVisualizerBarCount] = useState(32)
@@ -760,8 +963,8 @@ export default function App() {
 
     return items
   }, [featuredProject?.slug, projects, workItems])
-  const heroImageRows = useMemo(() => {
-    const images = [
+  const heroImages = useMemo<HeroImage[]>(
+    () => [
       ...projects.flatMap((project) =>
         project.images
           .filter((source) => source.trim())
@@ -778,22 +981,9 @@ export default function App() {
             caption: item.title.trim() || "Untitled work",
           })),
       ),
-    ]
-
-    const groupLength = Math.min(18, Math.max(12, Math.ceil(images.length / 4)))
-
-    return Array.from({ length: 4 }, (_, rowIndex) => {
-      const rowImages = images.filter((_, index) => index % 4 === rowIndex)
-      const sourceImages = rowImages.length > 0 ? rowImages : images
-      if (sourceImages.length === 0) return []
-
-      const group = Array.from(
-        { length: groupLength },
-        (_, index) => sourceImages[index % sourceImages.length],
-      )
-      return [...group, ...group, ...group]
-    })
-  }, [projects, workItems])
+    ],
+    [projects, workItems],
+  )
 
   useEffect(() => {
     setFeaturedImageIndex(0)
@@ -1137,25 +1327,12 @@ export default function App() {
       )}
       <div className="audio-hero">
         <div className="hero-image-marquee" aria-hidden="true">
-          {heroImageRows.map((row, rowIndex) => (
-            <div
-              className={`hero-image-row ${
-                rowIndex % 2 === 0 ? "moves-left" : "moves-right"
-              }`}
+          {Array.from({ length: 4 }, (_, rowIndex) => (
+            <HeroMarqueeRow
               key={rowIndex}
-            >
-              <div className="hero-image-track">
-                {row.map((image, imageIndex) => (
-                  <figure
-                    className="hero-image-card"
-                    key={`${image.source}-${imageIndex}`}
-                  >
-                    <img src={image.source} alt="" draggable={false} />
-                    <figcaption>{image.caption}</figcaption>
-                  </figure>
-                ))}
-              </div>
-            </div>
+              images={heroImages}
+              direction={rowIndex % 2 === 0 ? "left" : "right"}
+            />
           ))}
         </div>
         <div className="sound-visualizer" aria-hidden="true" ref={visualizerRef}>
