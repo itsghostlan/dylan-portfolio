@@ -16,7 +16,6 @@ import {
   ChevronRight,
   Maximize2,
   PackageCheck,
-  Sparkles,
   Tag,
   UserRound,
   X,
@@ -24,6 +23,211 @@ import {
 import { Analytics } from "@vercel/analytics/react"
 import DOMPurify from "dompurify"
 import { marked } from "marked"
+
+function FluidGradientCanvas() {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+
+    const gl = canvas.getContext("webgl", {
+      alpha: true,
+      antialias: false,
+      powerPreference: "low-power",
+    })
+    if (!gl) {
+      console.warn("WebGL is unavailable; using the CSS gradient fallback.")
+      return
+    }
+    gl.clearColor(0, 0, 0, 0)
+    gl.clear(gl.COLOR_BUFFER_BIT)
+
+    const vertexSource = `
+      attribute vec2 a_position;
+      void main() {
+        gl_Position = vec4(a_position, 0.0, 1.0);
+      }
+    `
+    const fragmentSource = `
+      precision mediump float;
+      uniform vec2 u_resolution;
+      uniform float u_time;
+
+      void main() {
+        vec2 uv = gl_FragCoord.xy / u_resolution;
+        vec2 p = (uv - 0.5) * vec2(u_resolution.x / u_resolution.y, 1.0) * 2.4;
+        float time = u_time * 0.42;
+
+        float warpX = sin(p.y * 1.45 + time * 0.65
+          + sin(p.x * 0.8 - time * 0.34) * 1.6);
+        float warpY = cos(p.x * 1.2 - time * 0.58
+          + sin(p.y * 1.1 + time * 0.42) * 1.4);
+        float flow = sin(p.x * 1.1 + warpX * 1.2 + time * 0.2)
+          + cos(p.y * 1.1 + warpY * 1.15 - time * 0.18);
+        float pale = smoothstep(-0.4, 1.0, flow);
+        float purpleField = sin((p.x + p.y * 0.55) + warpY * 1.4
+          + time * 0.25) * 0.5 + 0.5;
+        float purple = smoothstep(0.35, 0.8, purpleField);
+
+        vec3 gray = vec3(0.79, 0.79, 0.82);
+        vec3 white = vec3(0.98, 0.98, 0.99);
+        vec3 lavender = vec3(0.86, 0.78, 0.9);
+        vec3 color = mix(gray, white, pale * 0.78);
+        color = mix(color, lavender, purple * 0.48);
+        gl_FragColor = vec4(color, 1.0);
+      }
+    `
+
+    let vertexShader: WebGLShader | null = null
+    let fragmentShader: WebGLShader | null = null
+    let program: WebGLProgram | null = null
+    let positionBuffer: WebGLBuffer | null = null
+
+    const compileShader = (type: number, source: string) => {
+      const shader = gl.createShader(type)
+      if (!shader) throw new Error("Could not create a WebGL shader.")
+
+      gl.shaderSource(shader, source)
+      gl.compileShader(shader)
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        const message = gl.getShaderInfoLog(shader) || "Unknown shader compile error."
+        gl.deleteShader(shader)
+        throw new Error(message)
+      }
+      return shader
+    }
+
+    let animationFrame = 0
+    let isAnimating = false
+    let isVisible = true
+    let lastFrameTime = 0
+
+    try {
+      vertexShader = compileShader(gl.VERTEX_SHADER, vertexSource)
+      fragmentShader = compileShader(gl.FRAGMENT_SHADER, fragmentSource)
+      program = gl.createProgram()
+      if (!program) throw new Error("Could not create the WebGL program.")
+
+      gl.attachShader(program, vertexShader)
+      gl.attachShader(program, fragmentShader)
+      gl.linkProgram(program)
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        throw new Error(gl.getProgramInfoLog(program) || "Unknown WebGL link error.")
+      }
+
+      const positionLocation = gl.getAttribLocation(program, "a_position")
+      const resolutionLocation = gl.getUniformLocation(program, "u_resolution")
+      const timeLocation = gl.getUniformLocation(program, "u_time")
+      if (positionLocation < 0 || !resolutionLocation || !timeLocation) {
+        throw new Error("The WebGL shader is missing a required variable.")
+      }
+
+      positionBuffer = gl.createBuffer()
+      if (!positionBuffer) throw new Error("Could not create the WebGL vertex buffer.")
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer)
+      gl.bufferData(
+        gl.ARRAY_BUFFER,
+        new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
+        gl.STATIC_DRAW,
+      )
+      gl.useProgram(program)
+      gl.enableVertexAttribArray(positionLocation)
+      gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0)
+      gl.deleteShader(vertexShader)
+      gl.deleteShader(fragmentShader)
+      vertexShader = null
+      fragmentShader = null
+
+      const draw = (time: number) => {
+        gl.uniform2f(resolutionLocation, canvas.width, canvas.height)
+        gl.uniform1f(timeLocation, time)
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+      }
+
+      const resize = () => {
+        const bounds = canvas.getBoundingClientRect()
+        const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5)
+        const width = Math.max(1, Math.round(bounds.width * pixelRatio))
+        const height = Math.max(1, Math.round(bounds.height * pixelRatio))
+        if (canvas.width === width && canvas.height === height) return
+
+        canvas.width = width
+        canvas.height = height
+        gl.viewport(0, 0, width, height)
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          draw(0)
+        }
+      }
+
+      const animate = (now: number) => {
+        if (!isAnimating) return
+        if (now - lastFrameTime >= 1000 / 30) {
+          draw(now / 1000)
+          lastFrameTime = now
+        }
+        animationFrame = window.requestAnimationFrame(animate)
+      }
+
+      const motionPreference = window.matchMedia(
+        "(prefers-reduced-motion: reduce)",
+      )
+      const updateAnimation = () => {
+        const shouldAnimate =
+          isVisible && !document.hidden && !motionPreference.matches
+        if (shouldAnimate && !isAnimating) {
+          isAnimating = true
+          lastFrameTime = 0
+          animationFrame = window.requestAnimationFrame(animate)
+        } else if (!shouldAnimate && isAnimating) {
+          isAnimating = false
+          window.cancelAnimationFrame(animationFrame)
+          if (motionPreference.matches) draw(0)
+        }
+      }
+
+      resize()
+      draw(0)
+      const resizeObserver = new ResizeObserver(resize)
+      resizeObserver.observe(canvas)
+      window.addEventListener("resize", resize)
+      document.addEventListener("visibilitychange", updateAnimation)
+      motionPreference.addEventListener("change", updateAnimation)
+
+      let intersectionObserver: IntersectionObserver | null = null
+      if (typeof IntersectionObserver !== "undefined") {
+        isVisible = false
+        intersectionObserver = new IntersectionObserver(([entry]) => {
+          isVisible = entry.isIntersecting
+          updateAnimation()
+        })
+        intersectionObserver.observe(canvas)
+      }
+      updateAnimation()
+
+      return () => {
+        isAnimating = false
+        window.cancelAnimationFrame(animationFrame)
+        resizeObserver.disconnect()
+        intersectionObserver?.disconnect()
+        window.removeEventListener("resize", resize)
+        document.removeEventListener("visibilitychange", updateAnimation)
+        motionPreference.removeEventListener("change", updateAnimation)
+        if (positionBuffer) gl.deleteBuffer(positionBuffer)
+        if (program) gl.deleteProgram(program)
+      }
+    } catch (error) {
+      if (vertexShader) gl.deleteShader(vertexShader)
+      if (fragmentShader) gl.deleteShader(fragmentShader)
+      if (positionBuffer) gl.deleteBuffer(positionBuffer)
+      if (program) gl.deleteProgram(program)
+      console.error("The animated WebGL background could not initialize.", error)
+    }
+  }, [])
+
+  return <canvas className="fluid-gradient-canvas" ref={canvasRef} aria-hidden="true" />
+}
 
 type PageId = "home" | "about" | "projects" | "work" | "contact"
 
@@ -469,9 +673,6 @@ function ProjectDetailPage({
       <article className="project-page">
         <header className="project-page-header">
           <div>
-            <p className="eyebrow">
-              Project {project.number} · {contentOrEmpty(project.type)}
-            </p>
             <h1>{contentOrEmpty(project.title)}</h1>
           </div>
           <div className="project-facts">
@@ -655,6 +856,7 @@ function ProjectDetailPage({
 
 export default function App() {
   const [page, setPage] = useState<PageId>("home")
+  const [visualizerBarCount, setVisualizerBarCount] = useState(32)
   const [spin, setSpin] = useState(0)
   const [selectedProject, setSelectedProject] = useState<Project | null>(null)
   const [projects, setProjects] = useState<Project[]>([])
@@ -670,6 +872,7 @@ export default function App() {
     index: number
     isMobile: boolean
   } | null>(null)
+  const visualizerRef = useRef<HTMLDivElement>(null)
   const wheelLocked = useRef(false)
   const isHome = page === "home"
   const activePageIndex = pages.findIndex((item) => item.id === page)
@@ -680,6 +883,31 @@ export default function App() {
     document.documentElement.classList.toggle("home-page-active", isHome)
     return () => document.documentElement.classList.remove("home-page-active")
   }, [isHome])
+
+  useEffect(() => {
+    const visualizer = visualizerRef.current
+    if (!visualizer) return
+
+    const updateBarCount = () => {
+      const width = visualizer.getBoundingClientRect().width
+      const styles = window.getComputedStyle(visualizer)
+      const gap = Number.parseFloat(styles.columnGap) || 0
+      const maxBarWidth =
+        Number.parseFloat(
+          window.getComputedStyle(visualizer.firstElementChild ?? visualizer)
+            .maxWidth,
+        ) || 34
+
+      if (width > 0) {
+        setVisualizerBarCount(Math.max(1, Math.ceil(width / (maxBarWidth + gap))))
+      }
+    }
+
+    const observer = new ResizeObserver(updateBarCount)
+    observer.observe(visualizer)
+    updateBarCount()
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -934,8 +1162,9 @@ export default function App() {
         </p>
       )}
       <div className="audio-hero">
-        <div className="sound-visualizer" aria-hidden="true">
-          {Array.from({ length: 32 }, (_, index) => {
+        <FluidGradientCanvas />
+        <div className="sound-visualizer" aria-hidden="true" ref={visualizerRef}>
+          {Array.from({ length: visualizerBarCount }, (_, index) => {
             const baseHeight = 12 + ((index * 17) % 31)
             const pageBoost = displayedPageIndex * 14
 
@@ -1001,6 +1230,28 @@ export default function App() {
         </a>
       </div>
 
+      <header className="sticky-site-header">
+        <button
+          className="sticky-site-header-brand"
+          onClick={() => navigate("home")}
+        >
+          {contentOrEmpty(settings.siteTitle)}
+        </button>
+        <nav className="sticky-site-nav" aria-label="Section navigation">
+          {pages.map((item) => (
+            <button
+              className={page === item.id ? "active" : ""}
+              key={item.id}
+              onClick={() => navigate(item.id)}
+              aria-current={page === item.id ? "page" : undefined}
+            >
+              <span>{item.track}</span>
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      </header>
+
       <section className="content-area" id="page-content">
         <div
           className="content-side-bars content-side-bars-left"
@@ -1042,7 +1293,6 @@ export default function App() {
             <div className="home-copy">
               <div className="home-welcome">
                 <div>
-                  <p className="eyebrow">{contentOrEmpty(settings.homeEyebrow)}</p>
                   <h1>
                     {contentOrEmpty(settings.heroHeading)}
                     <br />
@@ -1061,7 +1311,6 @@ export default function App() {
 
               <div className="home-selected">
                 <div className="section-heading">
-                  <p className="eyebrow">Selected work</p>
                   <span>{String(Math.min(projects.filter((project) => project.featured).length, 3)).padStart(2, "0")} projects</span>
                 </div>
                 <div className="project-list">
@@ -1088,12 +1337,6 @@ export default function App() {
                       <div className="project-details">
                         <div className="project-topline">
                           <span>{contentOrEmpty(project.number)}</span>
-                          {project.featured && (
-                            <span className="featured-tag">
-                              <Sparkles aria-hidden="true" />
-                              Featured
-                            </span>
-                          )}
                         </div>
                         <strong>{contentOrEmpty(project.title)}</strong>
                         <small>{contentOrEmpty(project.type)}</small>
@@ -1111,9 +1354,8 @@ export default function App() {
                   <ArrowIcon />
                 </button>
               </div>
-              <section className="home-posts" aria-labelledby="studio-notes-title">
+              <section className="home-posts" aria-label="Studio notes">
                   <div className="section-heading">
-                    <p className="eyebrow" id="studio-notes-title">Studio notes</p>
                     <span>{String(posts.filter((post) => post.published).length).padStart(2, "0")} posts</span>
                   </div>
                   {posts.filter((post) => post.published).length === 0 && (
@@ -1135,7 +1377,6 @@ export default function App() {
 
           {page === "about" && (
             <div className="editorial-copy">
-              <p className="eyebrow">Side A · About</p>
               <h2>{contentOrEmpty(settings.aboutHeading)}</h2>
               <div className="two-column">
                 <p>{contentOrEmpty(settings.aboutBio)}</p>
@@ -1154,8 +1395,7 @@ export default function App() {
 
           {page === "projects" && (
             <div className="editorial-copy">
-              <p className="eyebrow">Archive · All projects</p>
-              <h2>Projects in rotation.</h2>
+              <h2>Projects I've done</h2>
               <div className="project-list">
                 {projects.length === 0 && (
                   <p className="empty-content">No content yet.</p>
@@ -1180,12 +1420,6 @@ export default function App() {
                     <div className="project-details">
                       <div className="project-topline">
                         <span>{contentOrEmpty(project.number)}</span>
-                        {project.featured && (
-                          <span className="featured-tag">
-                            <Sparkles aria-hidden="true" />
-                            Featured
-                          </span>
-                        )}
                       </div>
                       <strong>{contentOrEmpty(project.title)}</strong>
                       <small>{contentOrEmpty(project.type)}</small>
@@ -1200,7 +1434,6 @@ export default function App() {
 
           {page === "work" && (
             <div className="editorial-copy">
-              <p className="eyebrow">Work · Visual index</p>
               <h2>Everything in view.</h2>
               <div className="work-masonry">
                 {workItems.length === 0 && (
@@ -1239,7 +1472,6 @@ export default function App() {
 
           {page === "contact" && (
             <div className="editorial-copy contact-copy">
-              <p className="eyebrow">Needle drop · Contact</p>
               <h2>{contentOrEmpty(settings.contactHeading)}</h2>
               {settings.email.trim() ? (
                 <a href={`mailto:${settings.email}`}>

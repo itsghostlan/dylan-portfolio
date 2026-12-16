@@ -6,6 +6,13 @@
   --paper: #eaeaea;
   --accent: #a972be;
   --accent-deep: #764c87;
+  --accent-highlight: #c493d4;
+  --accent-gradient: linear-gradient(
+    110deg,
+    var(--accent-deep) 0%,
+    var(--accent) 80%,
+    var(--accent-highlight) 100%
+  );
   --muted: #8b788f;
 }
 
@@ -81,20 +88,90 @@ footer {
   overflow: hidden;
 }
 
-.audio-hero::before {
+.sticky-site-header {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 64px;
+  padding: 0 clamp(20px, 5vw, 64px);
+  background: rgb(234 234 234 / 94%);
+  border-bottom: 1px solid rgb(54 54 54 / 25%);
+  backdrop-filter: blur(12px);
+}
+
+.sticky-site-header-brand {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font-family: 'Pirata One', system-ui;
+  font-size: 24px;
+  white-space: nowrap;
+}
+
+.sticky-site-nav {
+  display: flex;
+  gap: clamp(14px, 2.4vw, 34px);
+  align-items: center;
+}
+
+.sticky-site-nav button {
+  display: flex;
+  gap: 7px;
+  align-items: baseline;
+  padding: 8px 0;
+  background: transparent;
+  border: 0;
+  font-family: 'Nova Mono', monospace;
+  font-size: 9px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: color 180ms ease;
+}
+
+.sticky-site-nav button:hover,
+.sticky-site-nav button.active {
+  color: var(--accent-deep);
+}
+
+.sticky-site-nav button span {
+  color: var(--accent-deep);
+  font-size: 7px;
+}
+
+.fluid-gradient-canvas {
   position: absolute;
   inset: 0;
   z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
-  content: '';
-  opacity: 0.12;
-  background-image: radial-gradient(circle, var(--accent-deep) 1px, transparent 1.2px);
-  background-size: 15px 15px;
+  background: linear-gradient(
+    125deg,
+    #d1d0d4 0%,
+    #fff 42%,
+    #e7d9ed 80%,
+    #d6d4d9 100%
+  );
+  background-size: 220% 220%;
+  animation: fluid-gradient-fallback 18s ease-in-out infinite alternate;
+}
+
+@keyframes fluid-gradient-fallback {
+  from {
+    background-position: 0% 40%;
+  }
+  to {
+    background-position: 100% 60%;
+  }
 }
 
 .sound-visualizer {
   position: absolute;
-  inset: 12% 2% 0;
+  inset: 12% 0 0;
   z-index: 1;
   display: flex;
   gap: clamp(4px, 0.75vw, 13px);
@@ -109,7 +186,12 @@ footer {
   flex: 1 1 0;
   max-width: 34px;
   min-height: 7%;
-  background: linear-gradient(to top, var(--accent-deep), var(--accent));
+  background: linear-gradient(
+    to top,
+    var(--accent-deep) 0%,
+    var(--accent) 80%,
+    var(--accent-highlight) 100%
+  );
   border-radius: 3px 3px 0 0;
   box-shadow: 0 0 22px rgb(169 114 190 / 20%);
   transform-origin: bottom;
@@ -164,7 +246,6 @@ footer {
   min-width: 0;
   min-height: calc(100svh - 48px);
   padding: 140px clamp(24px, 7vw, 120px) 160px;
-  border-top: 1px solid rgb(54 54 54 / 24%);
 }
 
 .content-side-bars {
@@ -481,6 +562,10 @@ footer {
   color: var(--accent-deep);
   font-family: 'Pirata One', system-ui;
   font-weight: 400;
+  font-style: normal;
+  background-image: var(--accent-gradient);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 .intro {
@@ -538,10 +623,6 @@ footer {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-}
-
-.section-heading .eyebrow {
-  margin-bottom: 12px;
 }
 
 .all-work-button {
@@ -697,19 +778,6 @@ footer {
   justify-content: space-between;
   width: 100%;
   margin-bottom: auto;
-}
-
-.project .featured-tag {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  width: max-content;
-  padding: 5px 7px;
-  color: var(--paper);
-  background: var(--ink);
-  border-radius: 99px;
-  font-size: 6px;
-  line-height: 1;
 }
 
 .work-masonry {
@@ -1616,6 +1684,26 @@ footer > :last-child {
 }
 
 @media (max-width: 560px) {
+  .sticky-site-header {
+    min-height: 54px;
+    padding-inline: 12px;
+  }
+
+  .sticky-site-header-brand {
+    display: none;
+  }
+
+  .sticky-site-nav {
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .sticky-site-nav button {
+    gap: 3px;
+    font-size: clamp(7px, 2.15vw, 9px);
+  }
+
   .audio-hero {
     height: 717px;
     min-height: 717px;
@@ -1643,7 +1731,7 @@ footer > :last-child {
   }
 
   .sound-visualizer {
-    inset: 4% 4% 40%;
+    inset: 4% 0 40%;
     gap: clamp(3px, 0.55vw, 7px);
     opacity: 0.32;
   }
@@ -1705,11 +1793,6 @@ footer > :last-child {
   }
 
   .project strong {
-    grid-column: auto;
-    grid-row: auto;
-  }
-
-  .project .featured-tag {
     grid-column: auto;
     grid-row: auto;
   }
