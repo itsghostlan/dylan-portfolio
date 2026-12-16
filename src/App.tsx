@@ -873,6 +873,7 @@ export default function App() {
     isMobile: boolean
   } | null>(null)
   const visualizerRef = useRef<HTMLDivElement>(null)
+  const trackNavRef = useRef<HTMLElement>(null)
   const wheelLocked = useRef(false)
   const isHome = page === "home"
   const activePageIndex = pages.findIndex((item) => item.id === page)
@@ -908,6 +909,54 @@ export default function App() {
     updateBarCount()
     return () => observer.disconnect()
   }, [])
+
+  useEffect(() => {
+    const trackNav = trackNavRef.current
+    if (!trackNav) return
+
+    const updateLabelOpacity = () => {
+      const buttons = Array.from(
+        trackNav.querySelectorAll<HTMLButtonElement>("button"),
+      )
+      const activeButton = buttons.find((button) =>
+        button.classList.contains("active"),
+      )
+      if (!activeButton) return
+
+      const activeCenter =
+        activeButton.getBoundingClientRect().top +
+        activeButton.getBoundingClientRect().height / 2
+      const distances = buttons.map((button) =>
+        Math.abs(
+          button.getBoundingClientRect().top +
+            button.getBoundingClientRect().height / 2 -
+            activeCenter,
+        ),
+      )
+      const maxDistance = Math.max(...distances)
+
+      buttons.forEach((button, index) => {
+        const opacity =
+          maxDistance === 0 ? 1 : 1 - (distances[index] / maxDistance) * 0.72
+        button.style.setProperty("--label-opacity", opacity.toFixed(2))
+      })
+    }
+
+    const handleTransitionEnd = (event: TransitionEvent) => {
+      if (event.propertyName === "transform" || event.propertyName === "font-size") {
+        updateLabelOpacity()
+      }
+    }
+
+    updateLabelOpacity()
+    const observer = new ResizeObserver(updateLabelOpacity)
+    observer.observe(trackNav)
+    trackNav.addEventListener("transitionend", handleTransitionEnd)
+    return () => {
+      observer.disconnect()
+      trackNav.removeEventListener("transitionend", handleTransitionEnd)
+    }
+  }, [displayedPageIndex])
 
   useEffect(() => {
     let cancelled = false
@@ -1196,7 +1245,11 @@ export default function App() {
           />
         </div>
 
-        <nav className="track-nav" aria-label="Primary navigation">
+        <nav
+          className="track-nav"
+          aria-label="Primary navigation"
+          ref={trackNavRef}
+        >
           {pages.map((item, index) => (
             <button
               className={displayedPageIndex === index ? "active" : ""}
@@ -1209,7 +1262,6 @@ export default function App() {
                 } as CSSProperties
               }
             >
-              <span>{item.track}</span>
               {item.label}
             </button>
           ))}

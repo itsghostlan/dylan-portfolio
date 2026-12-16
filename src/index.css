@@ -1282,6 +1282,7 @@ footer {
   letter-spacing: -0.02em;
   pointer-events: auto;
   text-transform: uppercase;
+  opacity: var(--label-opacity, 1);
   transform: rotate(var(--angle)) translateX(min(36vw, 510px));
   transform-origin: 0 50%;
   transition:
@@ -1308,29 +1309,11 @@ footer {
   color: var(--accent-deep);
 }
 
-.track-nav button span {
-  color: var(--accent-deep);
-  font-family: 'Nova Mono', monospace;
-  font-size: 8px;
-  font-weight: 400;
-}
-
 .track-nav button.active {
   color: var(--accent-deep);
   z-index: 2;
   font-size: clamp(46px, 6.5vw, 96px);
   letter-spacing: -0.065em;
-}
-
-.track-nav button.active span {
-  color: var(--accent-deep);
-}
-
-.track-nav button.active > span:first-child {
-  position: absolute;
-  top: 50%;
-  right: calc(100% + clamp(12px, 1.5vw, 24px));
-  transform: translateY(-50%);
 }
 
 .track-nav button.active::after {
@@ -1939,18 +1922,6 @@ footer > :last-child {
 
   .track-nav button.active::after {
     display: block;
-  }
-
-  .track-nav button > span:first-child {
-    display: inline;
-  }
-
-  .track-nav button.active > span:first-child {
-    display: block;
-  }
-
-  .track-nav button span {
-    display: inline;
   }
 
   footer {
