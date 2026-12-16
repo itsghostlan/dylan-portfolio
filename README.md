@@ -1,6 +1,6 @@
 # itsghostlan portfolio
 
-The portfolio app and visual design come from the complete Figma Make project in `C:\Users\lucas\Downloads\website design`. This repository keeps that React/Vite app intact, including its draggable, wheel- and keyboard-controlled vinyl navigation, five portfolio sections, project pages, carousel, lightbox, responsive styling and reduced-motion support.
+This React/Vite portfolio includes draggable, wheel- and keyboard-controlled vinyl navigation, five portfolio sections, project pages, a carousel, lightbox, responsive styling and reduced-motion support.
 
 ## Run locally
 
@@ -34,6 +34,6 @@ Vercel CLI can also add environment variables after authenticating with `npx ver
 
 ## Content and Sveltia CMS
 
-The app loads public JSON content at runtime from `public/content/`. The Sveltia CMS editor is at `/admin/`; its small GitHub icon is in the site footer. The CMS has separate Settings, Projects, Work, and Posts sections, and content fields can be left blank. Site Settings includes an image-upload favicon field. Each project and Work gallery entry has its own JSON entry under `public/content/projects/` and `public/content/work/`; the build generates the indexes the site reads, including when either collection folder is empty or absent. Projects accept multiple uploaded images; Work accepts uploaded image, video, and other media files. CMS media is staged with the entry and committed to the repository when that entry is saved. Empty sections show “No content yet.” Published posts appear on the home page.
+The app loads public JSON content at runtime from `public/content/`. The Sveltia CMS editor is at `/admin/`; its small GitHub icon is in the site footer. The CMS has separate Settings, Projects, Work, and Posts sections, and content fields can be left blank. Each project and Work gallery entry has its own JSON entry under `public/content/projects/` and `public/content/work/`; the build generates the indexes the site reads, including when either collection folder is empty or absent. Projects accept multiple uploaded images; Work accepts uploaded image, video, and other media files. CMS media is staged with the entry and committed to the repository when that entry is saved. Empty sections show “No content yet.” Published posts appear on the home page.
 
 The GitHub backend is configured for `itsghostlan/dylan-portfolio` on `main` in [public/admin/config.yml](./public/admin/config.yml). CMS edits commit directly to the content JSON files, and Vercel automatically deploys the new commit.

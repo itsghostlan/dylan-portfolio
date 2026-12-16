@@ -67,7 +67,6 @@ type HomePortfolioItem =
 
 type SiteSettings = {
   siteTitle: string
-  favicon: string
   homeEyebrow: string
   heroHeading: string
   heroDescription: string
@@ -92,8 +91,7 @@ type Post = {
 }
 
 const defaultSettings: SiteSettings = {
-  siteTitle: "itsghostlan",
-  favicon: "",
+  siteTitle: "itghostlan",
   homeEyebrow: "Welcome · itsghostlan",
   heroHeading: "Welcome to my suite",
   heroDescription:
@@ -228,7 +226,6 @@ function parseSiteSettings(value: unknown): SiteSettings | null {
   const socials = Array.isArray(value.socials) ? value.socials : []
   return {
     siteTitle: asString(value.siteTitle),
-    favicon: asString(value.favicon),
     homeEyebrow: asString(value.homeEyebrow),
     heroHeading: asString(value.heroHeading),
     heroDescription: asString(value.heroDescription),
@@ -963,21 +960,6 @@ export default function App() {
 
   useEffect(() => {
     document.title = contentOrEmpty(settings.siteTitle)
-    const faviconSelector = 'link[data-site-favicon="true"]'
-    const existingFavicon = document.head.querySelector<HTMLLinkElement>(
-      faviconSelector,
-    )
-    if (settings.favicon.trim()) {
-      const favicon =
-        existingFavicon ?? document.createElement("link")
-      favicon.rel = "icon"
-      favicon.href = new URL(settings.favicon, document.baseURI).toString()
-      favicon.dataset.siteFavicon = "true"
-      if (!existingFavicon) document.head.append(favicon)
-    } else {
-      existingFavicon?.remove()
-    }
-
     const syncPath = () => {
       const pathParts = window.location.pathname
         .replace(/^\/+|\/+$/g, "")
@@ -1009,7 +991,7 @@ export default function App() {
     syncPath()
     window.addEventListener("popstate", syncPath)
     return () => window.removeEventListener("popstate", syncPath)
-  }, [projects, settings.siteTitle, settings.favicon])
+  }, [projects, settings.siteTitle])
 
   const navigate = (nextPage: PageId, preserveScrollPosition = false) => {
     if (nextPage === page) {
