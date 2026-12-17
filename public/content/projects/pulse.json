@@ -1,0 +1,25 @@
+{
+  "title": "Pulse",
+  "type": "School project",
+  "year": "2026",
+  "role": "app designer, creative design",
+  "client": "Talland",
+  "description": "I was put in a group with the second years and had to put a app together in figma i had great fun making this app and learning all sorts of new stuff with it",
+  "featured": true,
+  "images": [
+    "/images/uploads/mockup app pulse phone.jpg",
+    "/images/uploads/logo dingen als likes and dislikes.jpg",
+    "/images/uploads/Pulse logo.jpg"
+  ],
+  "tags": [
+    "app",
+    "design",
+    "digital"
+  ],
+  "deliverables": [
+    "app",
+    "prototype",
+    "concept",
+    "mockups"
+  ]
+}
